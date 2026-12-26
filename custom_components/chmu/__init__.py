@@ -81,9 +81,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ChmuConfigEntry) -> bool
     # Imported here rather than at module level because it pulls in the
     # recorder, and the test suite imports this package against a small Home
     # Assistant stub from a bare virtualenv.
-    from .statistics_import import StatisticsImporter
+    from .statistics_import import RainImporter, StatisticsImporter
 
     statistics_importer = StatisticsImporter(hass, station_id, station_name)
+    rain_importer = RainImporter(hass, entry, station_id, station_name)
 
     async def async_update_data():
         """Fetch the station's own measurements.
@@ -106,6 +107,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ChmuConfigEntry) -> bool
             raise UpdateFailed(f"Error communicating with API: {err}") from err
 
         statistics_importer.async_import(data)
+        await rain_importer.async_import(data)
         return data
 
     def _pace_forecast_polling(retry_soon: bool) -> None:

@@ -2,7 +2,7 @@
 
 import logging
 import re
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import requests
@@ -270,10 +270,13 @@ class ChmuApi:
         self.wsi = station_id_to_wsi(station_id)
         self.station_name = station_name or f"Station {station_id}"
         self.session = new_session()
+        # Rain rows of the day before the current file, by that day.
+        self._previous_rain: tuple[date, list[list[Any]]] | None = None
 
     def get_current_data(self) -> dict[str, Any]:
         """Get current weather data from ČHMÚ."""
         data = self._fetch_10min_data_with_fallback()
+        self._add_rain_rows(data)
 
         # Text forecast is optional; measured station data should still work
         # even when forecast endpoint is unavailable.
@@ -328,6 +331,41 @@ class ChmuApi:
 
         self._check_freshness(data, now)
         return data
+
+    def _add_rain_rows(self, data: dict[str, Any]) -> None:
+        """Collect the rain rows of the current file and of the day before.
+
+        Rain is summed over local days and over hours, and both reach back
+        across UTC midnight, where a new file starts. The previous day no
+        longer changes once the next one is published, so it is downloaded
+        once. Losing it costs an hour or two of a total, not the poll.
+        """
+        rows = data.get("history", {}).get("precipitation")
+        if not rows:
+            return
+
+        newest = _parse_timestamp(rows[-1][0])
+        previous: list[list[Any]] = []
+        if newest is not None:
+            day = newest - timedelta(days=1)
+            if self._previous_rain is None or self._previous_rain[0] != day.date():
+                try:
+                    before = self._fetch_10min_data(day) or {}
+                except Exception:
+                    _LOGGER.debug(
+                        "Could not fetch the previous day's rain for station %s",
+                        self.station_id,
+                        exc_info=True,
+                    )
+                else:
+                    self._previous_rain = (
+                        day.date(),
+                        before.get("history", {}).get("precipitation", []),
+                    )
+            if self._previous_rain and self._previous_rain[0] == day.date():
+                previous = self._previous_rain[1]
+
+        data["rain"] = [*previous, *rows]
 
     def _check_freshness(self, data: dict[str, Any], now: datetime) -> None:
         """Warn about an ageing measurement, refuse an unusable one.

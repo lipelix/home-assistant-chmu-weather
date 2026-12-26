@@ -25,7 +25,7 @@ One device per station:
 - **Temperature**
 - **Humidity**
 - **Pressure**
-- **Precipitation**
+- **Precipitation** (since midnight)
 - **Wind speed** and **wind direction**
 - **Weather description**: the national ČHMÚ text forecast
 - **Weather warning**, **Warning level**, **Active warnings** and **Warning change**: ČHMÚ warnings (výstrahy) for the station's ORP
@@ -107,7 +107,9 @@ If your home lies across an ORP border from the station, pick the right ORP unde
 
 ## Hourly statistics
 
-Each 10-minute measurement is stored as hourly statistics (mean, min, max) named `chmu:{station}_{element}`, e.g. `chmu:11450_temperature`, ready for a Statistics graph card. Precipitation is not included.
+Each 10-minute measurement is stored as hourly statistics (mean, min, max) named `chmu:{station}_{element}`, e.g. `chmu:11450_temperature`, ready for a Statistics graph card.
+
+Precipitation is stored as hourly totals, `chmu:{station}_precipitation`: pick the **Change** statistic for millimetres per hour, day or month. The past year is filled in from the ČHMÚ archive on first start, and so is any time Home Assistant was off.
 
 ## Support
 

@@ -523,3 +523,50 @@ def test_fetch_10min_data_serves_the_nightly_gap_without_a_warning(
         assert client._fetch_10min_data_with_fallback()["temperature"] == -1.5
 
     assert caplog.text == ""
+
+
+def _rain_payload(wsi: str, rows: list[tuple[str, float]]) -> dict:
+    values = [[wsi, "SRA10M", stamp, value, "", 0] for stamp, value in rows]
+    return {"data": {"data": {"values": values}}}
+
+
+def test_rain_rows_reach_back_into_the_previous_day(mock_session, monkeypatch):
+    """The day before is downloaded once and put in front of today's rows."""
+    _freeze(monkeypatch, datetime(2026, 12, 25, 5, 30, tzinfo=UTC))
+    today = _rain_payload("0-20000-0-11450", [("2026-12-25T05:00:00Z", 0.4)])
+    before = _rain_payload("0-20000-0-11450", [("2026-12-24T23:50:00Z", 0.2)])
+    asked: list[str] = []
+
+    def get(url: str, timeout: int) -> MagicMock:
+        asked.append(url)
+        if "20261225" in url:
+            return _http_response(200, today)
+        if "20261224" in url:
+            return _http_response(200, before)
+        return _http_response(404)
+
+    mock_session.get.side_effect = get
+    client = api.ChmuApi("11450")
+
+    for _ in range(2):
+        data = client.get_current_data()
+        assert data["rain"] == [
+            ["2026-12-24T23:50:00Z", 0.2],
+            ["2026-12-25T05:00:00Z", 0.4],
+        ]
+        assert data["precipitation"] == 0.4
+    assert sum("20261224" in url for url in asked) == 1
+
+
+def test_rain_survives_losing_the_previous_day(mock_session, monkeypatch):
+    """Its rows are worth an hour of a total, not the whole poll."""
+    _freeze(monkeypatch, datetime(2026, 12, 25, 5, 30, tzinfo=UTC))
+    today = _rain_payload("0-20000-0-11450", [("2026-12-25T05:00:00Z", 0.4)])
+
+    def get(url: str, timeout: int) -> MagicMock:
+        return _http_response(200, today) if "20261225" in url else _http_response(500)
+
+    mock_session.get.side_effect = get
+
+    data = api.ChmuApi("11450").get_current_data()
+    assert data["rain"] == [["2026-12-25T05:00:00Z", 0.4]]

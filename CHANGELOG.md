@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-26
+
+### Fixed
+- Precipitation totals were several times too low. ČHMÚ publishes the amount
+  fallen in each 10 minutes, but the sensor passed the newest amount off as a
+  running total, so Home Assistant counted only the rises between readings. In
+  November 2026 the station Plzeň, Mikulka measured 39 mm and Home Assistant
+  showed under 5.
+
+### Changed
+- The **Precipitation** sensor now shows the rain since local midnight. The
+  amount of the newest 10 minutes, its state until now, moved to the
+  `last_10_minutes` attribute: automations that asked "is it raining" by
+  comparing the state with zero should read the attribute instead.
+
+### Added
+- Hourly precipitation statistics, `chmu:{station}_precipitation`. The past
+  year is filled in from the ČHMÚ archive in the background on the first start
+  (about 30 MB for a full weather station, once), and so is any later time Home
+  Assistant was off. The sensor's own older statistics stay as they were
+  recorded; use the new ones for history.
+
 ## [1.9.0] - 2026-11-27
 
 ### Added
