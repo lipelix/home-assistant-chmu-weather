@@ -23,6 +23,8 @@ USER_AGENT = "Home-Assistant-CHMU-Integration/1.0"
 # API endpoints
 API_BASE_URL = "https://opendata.chmi.cz/meteorology/climate"
 API_NOW_PATH = "/now/data"
+# About a year of past measurements, for filling in rain statistics.
+API_RECENT_PATH = "/recent/data"
 API_METADATA_PATH = "/now/metadata"
 API_FORECAST_NOW_URL = "https://opendata.chmi.cz/meteorology/weather/forecast/now"
 

@@ -49,14 +49,8 @@ class ElementStatistic:
     circular: bool = False
 
 
-# Precipitation is deliberately absent. Which hourly figure is right depends on
-# what a SRA10M row means, and the two available answers disagree: the ČHMÚ
-# element metadata calls it "Srážka-10M" in mm, i.e. the amount fallen in
-# those 10 minutes, which would make the hour their sum, while this
-# integration has always carried it as a TOTAL_INCREASING sensor, i.e. a
-# running total, which would make the hour their maximum. Every station sampled while writing this
-# was dry, so nothing settled it, and importing on the wrong reading would
-# invent rainfall that never fell. Left out until a wet station confirms it.
+# Precipitation is not here because an hour of it is a sum, not a mean, and
+# belongs to a running total; rain.py builds it.
 STATISTIC_ELEMENTS: dict[str, ElementStatistic] = {
     "temperature": ElementStatistic("°C", "temperature"),
     "humidity": ElementStatistic("%", "unitless"),
@@ -91,7 +85,7 @@ def statistic_id(station_id: str, key: str) -> str:
     return f"chmu:{slug}_{key}"
 
 
-def _as_float(value: Any) -> float | None:
+def as_float(value: Any) -> float | None:
     """Return value as a float, or None when it is not a number.
 
     ČHMÚ leaves a failed measurement as an empty string or null rather than
@@ -105,7 +99,7 @@ def _as_float(value: Any) -> float | None:
         return None
 
 
-def _parse_row_timestamp(value: Any) -> datetime | None:
+def parse_row_timestamp(value: Any) -> datetime | None:
     """Parse a measurement timestamp into an aware UTC datetime."""
     if not isinstance(value, str):
         return None
@@ -137,7 +131,7 @@ def _circular_mean(values: list[float]) -> tuple[float, float]:
     )
 
 
-def _hour_start(moment: datetime) -> datetime:
+def hour_start(moment: datetime) -> datetime:
     """Return the top of the hour a measurement belongs to."""
     return moment.replace(minute=0, second=0, microsecond=0)
 
@@ -166,11 +160,11 @@ def build_hourly_statistics(
         for row in rows:
             if len(row) < 2:
                 continue
-            measured_at = _parse_row_timestamp(row[0])
-            value = _as_float(row[1])
+            measured_at = parse_row_timestamp(row[0])
+            value = as_float(row[1])
             if measured_at is None or value is None:
                 continue
-            hour = _hour_start(measured_at)
+            hour = hour_start(measured_at)
             if since is not None and hour < since:
                 continue
             by_hour.setdefault(hour, []).append(value)

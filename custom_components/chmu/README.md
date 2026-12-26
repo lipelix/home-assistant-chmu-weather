@@ -73,7 +73,7 @@ Each station provides the following sensors:
 | Temperature | °C | temperature |
 | Humidity | % | humidity |
 | Pressure | hPa | pressure |
-| Precipitation | mm | precipitation |
+| Precipitation (since midnight) | mm | precipitation |
 | Wind Speed | m/s | wind_speed |
 | Wind Direction | ° | - |
 | Weather Description | text | - |

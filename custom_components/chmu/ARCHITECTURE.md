@@ -85,7 +85,7 @@ stations report precipitation only.
 | Temperature | temperature | °C | measurement |
 | Humidity | humidity | % | measurement |
 | Pressure | pressure | hPa | measurement |
-| Precipitation | precipitation | mm | total_increasing |
+| Precipitation (since local midnight) | precipitation | mm | total_increasing |
 | Wind Speed | wind_speed | m/s | measurement |
 | Wind Direction | - | ° | measurement |
 | Weather Description | - | text (national forecast) | - |
@@ -186,11 +186,32 @@ Notes on the shape of this:
 - Wind direction uses the circular mean, the same computation the recorder uses
   for wind bearing sensors; minimum and maximum of an angle are meaningless and
   are left out.
-- Precipitation is left out entirely: whether a `SRA10M` row is the amount
-  fallen in those 10 minutes or a running total is unsettled, and the two
-  readings need different arithmetic.
+- Precipitation is a total, not a mean, and goes its own way, see below.
 - The recorder is an `after_dependencies` entry, not a dependency: without one
   the statistics are skipped with a warning and the sensors carry on.
+
+### Precipitation
+
+A `SRA10M` row is the amount fallen in the 10 minutes **ending** at its
+timestamp. Checked for station 11450 over November and July 2026: the six rows
+stamped HH:10 to HH+1:00 add up to ČHMÚ's own hourly total (`SRA1H`, stamped
+HH+1:00) in all 1464 hours.
+
+| Module | Role |
+|---|---|
+| `rain.py` | Hourly sums, the total since local midnight, the running total. No Home Assistant imports |
+| `rain_archive.py` | Past rain from `recent/data`, about a year back |
+| `statistics_import.py` | `RainImporter`: writes `chmu:{station}_precipitation` with a `sum` |
+
+- The last row of a UTC day is at 00:00 in the next day's file, so the API
+  client keeps the previous day's rows next to the current ones.
+- A running total cannot be written out of order. Whatever is missing between
+  the newest stored hour and the live feed goes in first: a year on the first
+  start, the days Home Assistant was off later on. If the archive cannot be
+  reached, the live hours wait for up to 12 polls and then go in without it.
+- The archive's daily hourly files have stopped at 11:00 since 2026-12-09, so
+  days are read from the 10 minute files and a monthly hourly file is used only
+  when it holds every hour.
 
 ## Weather Warnings
 

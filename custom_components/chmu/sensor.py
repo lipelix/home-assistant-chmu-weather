@@ -17,6 +17,7 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from . import ChmuConfigEntry
 from .alerts import LEVEL_NONE, LEVELS, active_events, highest_level
@@ -26,6 +27,7 @@ from .const import (
     CONF_STATION_NAME,
     DOMAIN,
 )
+from .rain import rain_today
 from .warning_entity import ChmuWarningEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -173,7 +175,13 @@ class ChmuPressureSensor(ChmuSensorBase):
 
 
 class ChmuPrecipitationSensor(ChmuSensorBase):
-    """Precipitation sensor."""
+    """Rain since local midnight.
+
+    ČHMÚ publishes the amount fallen in each 10 minutes. Showing the newest
+    row as a TOTAL_INCREASING state made Home Assistant count only the rises
+    between them, a fraction of the real rainfall, so the state is the day's
+    total, which is what that state class means.
+    """
 
     _attr_device_class = SensorDeviceClass.PRECIPITATION
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
@@ -190,9 +198,21 @@ class ChmuPrecipitationSensor(ChmuSensorBase):
     def native_value(self):
         """Return the state."""
         if self.coordinator.data:
-            value = self.coordinator.data.get("precipitation")
-            return value if value not in (None, "", []) else None
+            return rain_today(
+                self.coordinator.data.get("rain", []), dt_util.get_default_time_zone()
+            )
         return None
+
+    @property
+    def extra_state_attributes(self):
+        """Add the newest 10 minute amount, which used to be the state."""
+        attrs = super().extra_state_attributes
+        if attrs is None:
+            return None
+        return {
+            **attrs,
+            "last_10_minutes": self.coordinator.data.get("precipitation"),
+        }
 
 
 class ChmuWindSpeedSensor(ChmuSensorBase):
